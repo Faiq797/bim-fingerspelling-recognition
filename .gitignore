@@ -1,0 +1,21 @@
+# Python environment
+.venv/
+__pycache__/
+*.py[cod]
+
+# Datasets (72k+ images — never commit these)
+data/
+asl_alphabet_train/
+asl_alphabet_test/
+
+# Trained models and generated artefacts
+models/
+outputs/
+reference/
+*.keras
+*.h5
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.DS_Store

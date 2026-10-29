@@ -1,0 +1,19 @@
+# Use Python 3.10 or 3.11 in a fresh virtual environment for the smoothest install.
+#
+# Windows note: TensorFlow 2.11+ has no native-Windows GPU support; on Windows
+# this trains on CPU (fine for a lightweight model / small dataset). If CPU
+# training of the large ASL set is too slow, either cap MAX_PER_CLASS in
+# config.py or train that step on Google Colab. Your BIM dataset will be small
+# enough to train locally.
+#
+# If mediapipe and tensorflow fight over dependency versions on your machine,
+# install tensorflow first, then mediapipe, and tell me the exact error.
+
+tensorflow==2.15.0
+mediapipe==0.10.11
+opencv-python==4.9.0.80
+numpy==1.26.4
+scikit-learn==1.4.2
+matplotlib==3.8.4
+pillow==10.3.0
+customtkinter==6.0.0
