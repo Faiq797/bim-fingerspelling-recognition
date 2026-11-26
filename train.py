@@ -8,8 +8,9 @@ Uses categorical cross-entropy + Adam, early stopping on val loss, and
 checkpointing of the best-validation weights.
 
 Run:
-    python train.py                 # random split (ASL prototype)
-    python train.py --signer        # signer-independent split (BIM)
+    python train.py                 # random split, ASL prototype (data/raw)
+    python train.py --bim           # your own images (data/bim_raw), all of them
+    python train.py --bim --signer  # BIM data, signer-independent split
 """
 import argparse
 import json
@@ -38,8 +39,8 @@ def _callbacks():
     ]
 
 
-def main(signer_independent: bool):
-    train_ds, val_ds, test_ds, classes = load_datasets(signer_independent)
+def main(signer_independent: bool, bim: bool = False):
+    train_ds, val_ds, test_ds, classes = load_datasets(signer_independent, bim)
     num_classes = len(classes)
     model, base = build_model(num_classes)
 
@@ -60,6 +61,13 @@ def main(signer_independent: bool):
     h2 = model.fit(train_ds, validation_data=val_ds,
                    epochs=FINETUNE_EPOCHS, callbacks=_callbacks())
 
+    # EarlyStopping only restores the best weights when it actually fires, so
+    # after a full run the in-memory model is the LAST epoch. Take the
+    # best-validation checkpoint instead.
+    if BEST_CKPT.exists():
+        print(f"Restoring best-validation weights from {BEST_CKPT}")
+        model = tf.keras.models.load_model(BEST_CKPT)
+
     model.save(FINAL_MODEL)
     print(f"\nSaved final model -> {FINAL_MODEL}")
 
@@ -75,5 +83,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--signer", action="store_true",
                     help="use signer-independent split (for BIM data)")
+    ap.add_argument("--bim", action="store_true",
+                    help="train on data/bim_raw/ (your own images, no per-class cap)")
     args = ap.parse_args()
-    main(args.signer)
+    main(args.signer, args.bim)

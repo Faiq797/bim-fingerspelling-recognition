@@ -5,9 +5,10 @@ Reports the two groups of measures from the proposal:
   1. Recognition quality: accuracy, precision, recall, macro-F1, confusion matrix
   2. Deployment feasibility: model size (MB), inference latency (ms), FPS (CPU)
 
-Run:
-    python evaluate.py            # random split (must match how you trained)
-    python evaluate.py --signer   # signer-independent split
+Run (must match how you trained):
+    python evaluate.py                 # ASL prototype, random split
+    python evaluate.py --bim           # your own images (data/bim_raw)
+    python evaluate.py --bim --signer  # BIM data, signer-independent split
 """
 import argparse
 import json
@@ -55,8 +56,8 @@ def _efficiency(model):
     return size_mb, latency_ms, fps
 
 
-def main(signer_independent: bool):
-    _, _, test_ds, classes = load_datasets(signer_independent)
+def main(signer_independent: bool, bim: bool = False):
+    _, _, test_ds, classes = load_datasets(signer_independent, bim)
     model = tf.keras.models.load_model(FINAL_MODEL)
 
     y_true, y_pred = [], []
@@ -99,5 +100,7 @@ def main(signer_independent: bool):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--signer", action="store_true")
+    ap.add_argument("--bim", action="store_true",
+                    help="evaluate on data/bim_raw/ (match how you trained)")
     args = ap.parse_args()
-    main(args.signer)
+    main(args.signer, args.bim)

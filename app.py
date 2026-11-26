@@ -32,6 +32,7 @@ Run:  python app.py           (reference pictures: python build_reference.py)
 import json
 import time
 from collections import deque, Counter
+from datetime import datetime
 
 import cv2
 import numpy as np
@@ -52,6 +53,7 @@ REF_DIR = ROOT / "reference"
 CONF_THRESHOLD = 0.50   # a prediction below this is treated as uncertain
 HOLD_SECONDS = 1.0      # how long a letter must stay stable before it is "Ready"
 SMOOTH_FRAMES = 5       # majority-vote prediction over this many recent frames
+MIN_AGREE = 3           # ...and this many of them must agree before it counts
 SHOW_LANDMARKS = True   # draw the hand skeleton (visual only)
 
 # --- theme ---
@@ -103,6 +105,8 @@ class App:
         root.configure(fg_color=BG)
 
         self.model = tf.keras.models.load_model(MODEL_PATH)
+        print(f"Loaded model: {MODEL_PATH.name} (saved "
+              f"{datetime.fromtimestamp(MODEL_PATH.stat().st_mtime):%Y-%m-%d %H:%M})")
         self.classes = json.loads(CLASSES_JSON.read_text())
         self.cropper = HandCropper(max_hands=1)
         self.cap = cv2.VideoCapture(0)
@@ -136,7 +140,7 @@ class App:
         f_fps = ctk.CTkFont(FONT, 12, weight="bold")
         f_caption = ctk.CTkFont(FONT, 10, weight="bold")
         f_letter = ctk.CTkFont(FONT, 140, weight="bold")
-        f_pct = ctk.CTkFont(FONT, 34, weight="bold")
+        f_pct = ctk.CTkFont(FONT, 30, weight="bold")
         f_pill = ctk.CTkFont(FONT, 13, weight="bold")
         f_word = ctk.CTkFont(FONT, 26, weight="bold")
         f_btn = ctk.CTkFont(FONT, 13, weight="bold")
@@ -223,72 +227,72 @@ class App:
 
         # --- confidence ---
         conf_card = ctk.CTkFrame(side, fg_color=PANEL, corner_radius=12)
-        conf_card.pack(fill="x", pady=(12, 0))
+        conf_card.pack(fill="x", pady=(10, 0))
         ctk.CTkLabel(conf_card, text=_track("CONFIDENCE"), font=f_caption,
                      text_color=MUTED, anchor="w"
-                     ).pack(fill="x", padx=18, pady=(12, 0))
+                     ).pack(fill="x", padx=18, pady=(10, 0))
         self.conf_var = tk.StringVar(value="--")
         self.conf_num = ctk.CTkLabel(conf_card, textvariable=self.conf_var,
                                      font=f_pct, text_color=MUTED, anchor="w")
-        self.conf_num.pack(fill="x", padx=18, pady=(0, 4))
+        self.conf_num.pack(fill="x", padx=18, pady=(0, 2))
         self.conf_bar = ctk.CTkProgressBar(conf_card, height=10, corner_radius=5,
                                            fg_color=SUNKEN, progress_color=ACCENT)
         self.conf_bar.set(0)
-        self.conf_bar.pack(fill="x", padx=18, pady=(0, 16))
+        self.conf_bar.pack(fill="x", padx=18, pady=(0, 12))
 
         # --- status pill ---
         self.status_var = tk.StringVar(value="Show a hand")
         self.status_pill = ctk.CTkLabel(side, textvariable=self.status_var,
-                                        font=f_pill, height=36, corner_radius=18,
+                                        font=f_pill, height=32, corner_radius=16,
                                         fg_color=SUNKEN, text_color=MUTED)
-        self.status_pill.pack(fill="x", pady=(12, 0))
+        self.status_pill.pack(fill="x", pady=(10, 0))
 
         # --- word card ---
-        word_card = ctk.CTkFrame(side, fg_color=PANEL, corner_radius=12, height=100)
-        word_card.pack(fill="x", pady=(12, 0))
+        word_card = ctk.CTkFrame(side, fg_color=PANEL, corner_radius=12, height=88)
+        word_card.pack(fill="x", pady=(10, 0))
         word_card.pack_propagate(False)
         ctk.CTkLabel(word_card, text=_track("WORD"), font=f_caption,
                      text_color=MUTED, anchor="w"
-                     ).pack(fill="x", padx=18, pady=(12, 2))
+                     ).pack(fill="x", padx=18, pady=(10, 2))
         self.word_var = tk.StringVar(value="")
         ctk.CTkLabel(word_card, textvariable=self.word_var, font=f_word,
                      text_color=ACCENT, anchor="w", wraplength=310
-                     ).pack(fill="both", expand=True, padx=18, pady=(0, 12))
+                     ).pack(fill="both", expand=True, padx=18, pady=(0, 10))
 
         # --- buttons ---
         ctk.CTkButton(side, text="Add letter  (Enter)", command=self.confirm,
-                      font=f_btn, height=44, corner_radius=12,
+                      font=f_btn, height=40, corner_radius=12,
                       fg_color=ACCENT, hover_color=ACCENT_HOVER,
-                      text_color="#FFFFFF").pack(fill="x", pady=(14, 0))
+                      text_color="#FFFFFF").pack(fill="x", pady=(10, 0))
         row = ctk.CTkFrame(side, fg_color="transparent")
-        row.pack(fill="x", pady=(10, 0))
+        row.pack(fill="x", pady=(8, 0))
         for i, (label, cmd) in enumerate((("Space", self.add_space),
                                           ("Backspace", self.backspace),
                                           ("Clear", self.clear))):
             row.grid_columnconfigure(i, weight=1)
-            ctk.CTkButton(row, text=label, command=cmd, font=f_btn, height=40,
+            ctk.CTkButton(row, text=label, command=cmd, font=f_btn, height=36,
                           corner_radius=12, fg_color=SUNKEN, hover_color=HOVER,
                           text_color=TEXT).grid(row=0, column=i, sticky="ew",
                                                 padx=(0 if i == 0 else 8, 0))
 
         # --- supported-letters chips (clickable) ---
         chips_card = ctk.CTkFrame(side, fg_color=PANEL, corner_radius=12)
-        chips_card.pack(fill="x", pady=(12, 0))
+        chips_card.pack(fill="x", pady=(10, 0))
         ctk.CTkLabel(chips_card, text=_track("SUPPORTED LETTERS"), font=f_caption,
                      text_color=MUTED, anchor="w"
-                     ).pack(fill="x", padx=18, pady=(12, 8))
+                     ).pack(fill="x", padx=18, pady=(10, 6))
         grid = ctk.CTkFrame(chips_card, fg_color="transparent")
-        grid.pack(fill="x", padx=14, pady=(0, 14))
+        grid.pack(fill="x", padx=12, pady=(0, 10))
         self.chips = {}
         cols = 8
         for i in range(cols):
-            grid.grid_columnconfigure(i, weight=1)
+            grid.grid_columnconfigure(i, weight=1, uniform="chip")
         for i, letter in enumerate(self.classes):
-            chip = ctk.CTkLabel(grid, text=letter, font=f_chip, width=34,
-                                height=24, corner_radius=8,
+            chip = ctk.CTkLabel(grid, text=letter, font=f_chip, width=1,
+                                height=22, corner_radius=6,
                                 fg_color=SUNKEN, text_color=MUTED,
                                 cursor="hand2")
-            chip.grid(row=i // cols, column=i % cols, padx=2, pady=2, sticky="ew")
+            chip.grid(row=i // cols, column=i % cols, padx=2, pady=1, sticky="ew")
             chip.bind("<Button-1>", lambda e, L=letter: self.show_reference(L))
             self.chips[letter] = chip
 
@@ -508,15 +512,23 @@ class App:
         self.conf_num.configure(text_color=colour)
         self._highlight_chip(letter)
 
-        # smoothed prediction = majority vote over recent confident frames
+        # smoothed prediction = majority vote over recent confident frames,
+        # accepted only when at least MIN_AGREE of the last SMOOTH_FRAMES agree
         votes = [p for p in self.history if p is not None]
-        smooth = Counter(votes).most_common(1)[0][0] if votes else None
+        smooth = None
+        if votes:
+            top, count = Counter(votes).most_common(1)[0]
+            if count >= MIN_AGREE:
+                smooth = top
 
         now = time.time()
         if smooth is None:
             self.candidate = None
             self.ready = False
-            self._set_status(f"Low confidence ({conf*100:.0f}%)", AMBER)
+            if conf >= CONF_THRESHOLD:
+                self._set_status("Hold steadier…", AMBER)
+            else:
+                self._set_status(f"Low confidence ({conf*100:.0f}%)", AMBER)
             return
 
         if smooth != self.candidate:

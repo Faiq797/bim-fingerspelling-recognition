@@ -22,8 +22,8 @@ from pathlib import Path
 import tensorflow as tf
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
 
-from config import (RAW_DIR, MODELS_DIR, IMG_SIZE, BATCH_SIZE, SEED,
-                    VAL_SPLIT, TEST_SPLIT, MAX_PER_CLASS, AUG)
+from config import (RAW_DIR, BIM_RAW_DIR, MODELS_DIR, IMG_SIZE, BATCH_SIZE,
+                    SEED, VAL_SPLIT, TEST_SPLIT, MAX_PER_CLASS, AUG)
 
 IMG_EXTS = (".jpg", ".jpeg", ".png", ".bmp")
 CLASSES_JSON = MODELS_DIR / "classes.json"
@@ -32,24 +32,24 @@ CLASSES_JSON = MODELS_DIR / "classes.json"
 # ---------------------------------------------------------------------------
 # File discovery + splitting
 # ---------------------------------------------------------------------------
-def _list_by_class():
-    classes = sorted([d.name for d in RAW_DIR.iterdir() if d.is_dir()])
+def _list_by_class(raw_dir=RAW_DIR, max_per_class=MAX_PER_CLASS):
+    classes = sorted([d.name for d in raw_dir.iterdir() if d.is_dir()])
     if not classes:
         raise RuntimeError(
-            f"No class folders found in {RAW_DIR}. Expected data/raw/<class>/*.jpg")
+            f"No class folders found in {raw_dir}. Expected <class>/*.jpg")
     files_by_class = {}
     for c in classes:
-        files = [p for p in (RAW_DIR / c).iterdir() if p.suffix.lower() in IMG_EXTS]
+        files = [p for p in (raw_dir / c).iterdir() if p.suffix.lower() in IMG_EXTS]
         files.sort()
-        if MAX_PER_CLASS:
+        if max_per_class:
             random.Random(SEED).shuffle(files)
-            files = files[:MAX_PER_CLASS]
+            files = files[:max_per_class]
         files_by_class[c] = files
     return classes, files_by_class
 
 
-def _random_split():
-    classes, files_by_class = _list_by_class()
+def _random_split(raw_dir=RAW_DIR, max_per_class=MAX_PER_CLASS):
+    classes, files_by_class = _list_by_class(raw_dir, max_per_class)
     rng = random.Random(SEED)
     train, val, test = [], [], []
     for ci, c in enumerate(classes):
@@ -65,10 +65,10 @@ def _random_split():
     return classes, train, val, test
 
 
-def split_by_signer():
+def split_by_signer(raw_dir=RAW_DIR, max_per_class=MAX_PER_CLASS):
     """Signer-independent split for BIM. Assumes filenames start with a signer
     id like 'signer03_...'. Whole signers are assigned to one split only."""
-    classes, files_by_class = _list_by_class()
+    classes, files_by_class = _list_by_class(raw_dir, max_per_class)
     signers = set()
     for files in files_by_class.values():
         for f in files:
@@ -133,12 +133,20 @@ def _make_ds(items, training, num_classes):
     return ds
 
 
-def load_datasets(signer_independent: bool = False):
-    """Return (train_ds, val_ds, test_ds, classes) and persist the class list."""
-    classes, train, val, test = (split_by_signer() if signer_independent
-                                 else _random_split())
+def load_datasets(signer_independent: bool = False, bim: bool = False):
+    """Return (train_ds, val_ds, test_ds, classes) and persist the class list.
+
+    bim=True reads your self-collected images from data/bim_raw/ and uses EVERY
+    image (MAX_PER_CLASS is a prototype speed cap for the ASL set only).
+    """
+    raw_dir = BIM_RAW_DIR if bim else RAW_DIR
+    max_per_class = None if bim else MAX_PER_CLASS
+    classes, train, val, test = (
+        split_by_signer(raw_dir, max_per_class) if signer_independent
+        else _random_split(raw_dir, max_per_class))
     CLASSES_JSON.write_text(json.dumps(classes, indent=2))
     n = len(classes)
+    print(f"Source: {raw_dir}  (cap per class: {max_per_class or 'none'})")
     print(f"Classes ({n}): {classes}")
     print(f"Train/Val/Test sizes: {len(train)} / {len(val)} / {len(test)}")
     return (_make_ds(train, True, n),

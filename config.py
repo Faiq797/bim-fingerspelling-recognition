@@ -15,11 +15,12 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
-RAW_DIR = DATA_DIR / "raw"          # raw images: data/raw/<class_name>/*.jpg
+RAW_DIR = DATA_DIR / "raw"          # ASL prototype images: data/raw/<class>/*.jpg
+BIM_RAW_DIR = DATA_DIR / "bim_raw"  # self-collected BIM images (collect.py)
 MODELS_DIR = ROOT / "models"        # saved models + best checkpoint
 OUTPUTS_DIR = ROOT / "outputs"      # metrics, confusion matrix, training curves
 
-for _d in (RAW_DIR, MODELS_DIR, OUTPUTS_DIR):
+for _d in (RAW_DIR, BIM_RAW_DIR, MODELS_DIR, OUTPUTS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
@@ -63,9 +64,9 @@ EARLY_STOP_PATIENCE = 5 # stop if val loss doesn't improve for this many epochs
 # meaning of a fingerspelling handshape, so we do not flip (per the proposal).
 # ---------------------------------------------------------------------------
 AUG = dict(
-    rotation=0.04,          # ~ +/- 12 degrees (fraction of 2*pi)
-    zoom=0.10,
-    translation=0.10,
-    brightness=0.15,
+    rotation=0.05,          # +/- 18 degrees (fraction of a full turn: 0.05 * 360)
+    zoom=0.15,              # +/- 15% scale: hand distance from the camera varies
+    translation=0.12,       # +/- 12% shift: MediaPipe centres the hand, so small
+    brightness=0.25,        # +/- 25%: lighting differs most between rooms/sessions
     horizontal_flip=False,
 )
