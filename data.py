@@ -114,7 +114,8 @@ def _decode(path, label):
     return img, label
 
 
-def _make_ds(items, training, num_classes):
+def _make_ds(items, training, num_classes, preprocess=None):
+    pre = preprocess or preprocess_input
     paths = [str(f) for f, _ in items]
     labels = [l for _, l in items]
     ds = tf.data.Dataset.from_tensor_slices((paths, labels))
@@ -125,19 +126,25 @@ def _make_ds(items, training, num_classes):
         aug = _augmenter()
         ds = ds.map(lambda x, y: (aug(x, training=True), y),
                     num_parallel_calls=tf.data.AUTOTUNE)
-    # MobileNetV2 preprocessing (scales pixels to the range the backbone expects)
-    ds = ds.map(lambda x, y: (preprocess_input(x),
+    # Backbone preprocessing (scales pixels to the range the backbone expects).
+    # Defaults to MobileNetV2's, so the existing pipeline is unchanged; the model
+    # comparison passes each backbone's own ImageNet preprocessing instead.
+    ds = ds.map(lambda x, y: (pre(x),
                               tf.one_hot(y, num_classes)),
                 num_parallel_calls=tf.data.AUTOTUNE)
     ds = ds.batch(BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
     return ds
 
 
-def load_datasets(signer_independent: bool = False, bim: bool = False):
+def load_datasets(signer_independent: bool = False, bim: bool = False,
+                  preprocess=None):
     """Return (train_ds, val_ds, test_ds, classes) and persist the class list.
 
     bim=True reads your self-collected images from data/bim_raw/ and uses EVERY
     image (MAX_PER_CLASS is a prototype speed cap for the ASL set only).
+
+    preprocess overrides the backbone preprocessing function; None keeps
+    MobileNetV2's, which is what train.py and evaluate.py use.
     """
     raw_dir = BIM_RAW_DIR if bim else RAW_DIR
     max_per_class = None if bim else MAX_PER_CLASS
@@ -149,9 +156,9 @@ def load_datasets(signer_independent: bool = False, bim: bool = False):
     print(f"Source: {raw_dir}  (cap per class: {max_per_class or 'none'})")
     print(f"Classes ({n}): {classes}")
     print(f"Train/Val/Test sizes: {len(train)} / {len(val)} / {len(test)}")
-    return (_make_ds(train, True, n),
-            _make_ds(val, False, n),
-            _make_ds(test, False, n),
+    return (_make_ds(train, True, n, preprocess),
+            _make_ds(val, False, n, preprocess),
+            _make_ds(test, False, n, preprocess),
             classes)
 
 
